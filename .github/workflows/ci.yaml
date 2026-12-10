@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
     test:
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
             checks: write
@@ -266,7 +266,7 @@ jobs:
         # so the revision that publishes them must have passed their suites, both
         # tsconfig type-checks and the packed-consumer gate. The remaining eleven
         # browser packages stay ignored and are covered by neither.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -303,7 +303,7 @@ jobs:
         # different in kind. Gates `publish` for the same reason browser-media
         # does: the revision that publishes it must have passed its suite, both
         # tsconfig type-checks and the packed-consumer gate.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -338,7 +338,7 @@ jobs:
         # Its own job rather than entries in browser-media: these sources are
         # event-signalled rather than media queries, and focus owns a shared
         # per-document hub.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -375,7 +375,7 @@ jobs:
         # frames after resize, and screen re-creates a resolution media query
         # as the pixel ratio moves, so the suites and packed fixtures differ in
         # kind.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -408,7 +408,7 @@ jobs:
         # the revision that publishes them must have passed both suites, both
         # tsconfig type-checks per package and the packed-consumer gate, which
         # installs them at their release versions with core, React and keyboard.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -444,7 +444,7 @@ jobs:
         # upstream matrix (against the adapter and the pinned real Jotai),
         # differential suites, declarations and installed-tarball consumers
         # from regressing.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -481,7 +481,7 @@ jobs:
         # and geolocation runs one native watch per Store, so its suites and
         # packed fixtures script permission and hardware outcomes the other
         # lanes never see.
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
         steps:
@@ -509,7 +509,7 @@ jobs:
 
     valdres-package:
         name: Valdres published-package gate
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         permissions:
             contents: read
             pull-requests: read
@@ -584,7 +584,7 @@ jobs:
         # packed-consumer gate.
         needs: [test, valdres-package, browser-media, browser-keyboard, hotkeys, browser-status, browser-permission, browser-geometry]
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        runs-on: [self-hosted, es-ci]  # was: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux]  # was: ubuntu-22.04
         environment: npm-publish
         permissions:
             checks: write

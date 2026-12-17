@@ -115,7 +115,7 @@ describe("fork-safe PR benchmark measurement", () => {
         expect(run).toContain('run_block "$round" 2')
         expect(run).toContain('if [[ "$round" == "1" ]]')
         expect(run).toContain('"$gate" 0')
-        expect(run).toContain("BENCH_RERUN_LANES_FILE=/tmp/rerun-lanes")
+        expect(run).toContain("BENCH_RERUN_LANES_FILE=${{ runner.temp }}/rerun-lanes")
         expect(run).toContain('"$completed" -ge "$BENCH_MAX_ROUNDS"')
     })
 
@@ -355,7 +355,7 @@ describe("deep benchmark workflow", () => {
             /- name: Resolve immutable comparison SHAs[\s\S]*?(?=\n            - name:)/,
         )
         expect(resolve).not.toBeNull()
-        expect(resolve![0]).toContain("mkdir -p /tmp/deep-artifacts")
+        expect(resolve![0]).toContain("mkdir -p ${{ runner.temp }}/deep-artifacts")
         expect(resolve![0]).toContain("execution-context.txt")
         expect(resolve![0].indexOf("execution-context.txt")).toBeLessThan(
             resolve![0].indexOf("resolve_ref()"),
@@ -364,7 +364,7 @@ describe("deep benchmark workflow", () => {
 
     test("copies the full current harness into both worktrees", () => {
         expect(deepWorkflow).toContain(
-            "for checkout in /tmp/deep-base /tmp/deep-head",
+            "for checkout in ${{ runner.temp }}/deep-base ${{ runner.temp }}/deep-head",
         )
         expect(deepWorkflow).toContain("rsync -a --delete")
         expect(deepWorkflow).toContain("vitest.architecture-bench.config.ts")

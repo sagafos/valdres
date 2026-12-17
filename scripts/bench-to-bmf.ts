@@ -15,8 +15,8 @@
  * Names are deduped — an implementation can be measured in more than one
  * comparison (e.g. valdres.get appears in both the vs-jotai and vs-map plots).
  *
- *   bench-results.ndjson       -> packages/valdres/bun_results.json   (testbed ubuntu-2204-bun)
- *   bench-results-node.ndjson  -> packages/valdres/node_results.json  (testbed ubuntu-2204-node)
+ *   bench-results.ndjson       -> packages/valdres/bun_results.json   (testbed es-ci-linux-arm64-bun)
+ *   bench-results-node.ndjson  -> packages/valdres/node_results.json  (testbed es-ci-linux-arm64-node)
  */
 import { writeFileSync } from "fs"
 import { join } from "path"

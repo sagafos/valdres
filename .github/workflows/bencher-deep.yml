@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
     benchmark_deep:
-        runs-on: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux] # es-ci (was: ubuntu-22.04)
         timeout-minutes: 120
         steps:
             - uses: actions/checkout@v6
@@ -64,13 +64,13 @@ jobs:
                   EVENT_NAME: ${{ github.event_name }}
               run: |
                   set -euo pipefail
-                  mkdir -p /tmp/deep-artifacts
+                  mkdir -p ${{ runner.temp }}/deep-artifacts
                   {
                     echo "event=${EVENT_NAME}"
                     echo "base_input=${BASE_INPUT}"
                     echo "head_input=${HEAD_INPUT}"
                     echo "max_rounds=${MAX_ROUNDS_INPUT}"
-                  } > /tmp/deep-artifacts/execution-context.txt
+                  } > ${{ runner.temp }}/deep-artifacts/execution-context.txt
 
                   git fetch --force --prune origin \
                     '+refs/heads/*:refs/remotes/origin/*'
@@ -110,7 +110,7 @@ jobs:
                   {
                     echo "base_sha=${base_sha}"
                     echo "head_sha=${head_sha}"
-                  } >> /tmp/deep-artifacts/execution-context.txt
+                  } >> ${{ runner.temp }}/deep-artifacts/execution-context.txt
 
             - name: Create and install comparison worktrees
               env:
@@ -118,14 +118,17 @@ jobs:
                   HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
               run: |
                   set -euo pipefail
-                  git worktree add --detach /tmp/deep-base "$BASE_SHA"
-                  git worktree add --detach /tmp/deep-head "$HEAD_SHA"
-                  (cd /tmp/deep-base && bun install --frozen-lockfile)
-                  (cd /tmp/deep-head && bun install --frozen-lockfile)
+                  # The self-hosted workspace persists between jobs while
+                  # runner.temp does not: drop stale worktree registrations.
+                  git worktree prune
+                  git worktree add --detach ${{ runner.temp }}/deep-base "$BASE_SHA"
+                  git worktree add --detach ${{ runner.temp }}/deep-head "$HEAD_SHA"
+                  (cd ${{ runner.temp }}/deep-base && bun install --frozen-lockfile)
+                  (cd ${{ runner.temp }}/deep-head && bun install --frozen-lockfile)
 
                   # Both revisions execute the complete current harness, while
                   # its relative imports continue to target that worktree's src.
-                  for checkout in /tmp/deep-base /tmp/deep-head; do
+                  for checkout in ${{ runner.temp }}/deep-base ${{ runner.temp }}/deep-head; do
                     rsync -a --delete \
                       "$GITHUB_WORKSPACE/packages/valdres/test/performance/" \
                       "$checkout/packages/valdres/test/performance/"
@@ -146,11 +149,11 @@ jobs:
                     echo "npm=$(npm --version)"
                     echo "git=$(git --version)"
                     uname -a
-                  } > /tmp/deep-artifacts/toolchain-versions.txt
-                  (cd /tmp/deep-base && bun pm ls --all) \
-                    > /tmp/deep-artifacts/base-dependencies.txt
-                  (cd /tmp/deep-head && bun pm ls --all) \
-                    > /tmp/deep-artifacts/head-dependencies.txt
+                  } > ${{ runner.temp }}/deep-artifacts/toolchain-versions.txt
+                  (cd ${{ runner.temp }}/deep-base && bun pm ls --all) \
+                    > ${{ runner.temp }}/deep-artifacts/base-dependencies.txt
+                  (cd ${{ runner.temp }}/deep-head && bun pm ls --all) \
+                    > ${{ runner.temp }}/deep-artifacts/head-dependencies.txt
 
             # Round one measures B-P-P-B twice (four pairs) in every lane.
             # Later rounds repeat only lanes with inconclusive protected rows.
@@ -161,13 +164,13 @@ jobs:
               run: |
                   set -euo pipefail
                   mkdir -p \
-                    /tmp/deep-artifacts/observations \
-                    /tmp/deep-artifacts/decisions
+                    ${{ runner.temp }}/deep-artifacts/observations \
+                    ${{ runner.temp }}/deep-artifacts/decisions
                   rm -f \
-                    /tmp/deep-artifacts/observations/base_bun.ndjson \
-                    /tmp/deep-artifacts/observations/base_node.ndjson \
-                    /tmp/deep-artifacts/observations/head_bun.ndjson \
-                    /tmp/deep-artifacts/observations/head_node.ndjson
+                    ${{ runner.temp }}/deep-artifacts/observations/base_bun.ndjson \
+                    ${{ runner.temp }}/deep-artifacts/observations/base_node.ndjson \
+                    ${{ runner.temp }}/deep-artifacts/observations/head_bun.ndjson \
+                    ${{ runner.temp }}/deep-artifacts/observations/head_node.ndjson
 
                   run_suite() {
                     local pair="$1"
@@ -180,11 +183,11 @@ jobs:
                     local result
 
                     if [[ "$side" == "base" ]]; then
-                      checkout="/tmp/deep-base/packages/valdres"
+                      checkout="${{ runner.temp }}/deep-base/packages/valdres"
                     else
-                      checkout="/tmp/deep-head/packages/valdres"
+                      checkout="${{ runner.temp }}/deep-head/packages/valdres"
                     fi
-                    output="/tmp/deep-artifacts/observations/${side}_${runtime}.ndjson"
+                    output="${{ runner.temp }}/deep-artifacts/observations/${side}_${runtime}.ndjson"
 
                     if [[ "$runtime" == "bun" ]]; then
                       result="test/performance/bench-results.ndjson"
@@ -243,13 +246,13 @@ jobs:
                   analyze_round() {
                     local round="$1"
                     BENCH_ROUND="$round" \
-                    BENCH_PAIRED_BASE_BUN=/tmp/deep-artifacts/observations/base_bun.ndjson \
-                    BENCH_PAIRED_HEAD_BUN=/tmp/deep-artifacts/observations/head_bun.ndjson \
-                    BENCH_PAIRED_BASE_NODE=/tmp/deep-artifacts/observations/base_node.ndjson \
-                    BENCH_PAIRED_HEAD_NODE=/tmp/deep-artifacts/observations/head_node.ndjson \
-                    BENCH_REPORT_JSON="/tmp/deep-artifacts/decisions/round-${round}.json" \
-                    BENCH_REPORT_MD="/tmp/deep-report-round-${round}.md" \
-                    BENCH_RERUN_LANES_FILE=/tmp/deep-rerun-lanes \
+                    BENCH_PAIRED_BASE_BUN=${{ runner.temp }}/deep-artifacts/observations/base_bun.ndjson \
+                    BENCH_PAIRED_HEAD_BUN=${{ runner.temp }}/deep-artifacts/observations/head_bun.ndjson \
+                    BENCH_PAIRED_BASE_NODE=${{ runner.temp }}/deep-artifacts/observations/base_node.ndjson \
+                    BENCH_PAIRED_HEAD_NODE=${{ runner.temp }}/deep-artifacts/observations/head_node.ndjson \
+                    BENCH_REPORT_JSON="${{ runner.temp }}/deep-artifacts/decisions/round-${round}.json" \
+                    BENCH_REPORT_MD="${{ runner.temp }}/deep-report-round-${round}.md" \
+                    BENCH_RERUN_LANES_FILE=${{ runner.temp }}/deep-rerun-lanes \
                       bun run scripts/bench-paired-report.ts > /dev/null
                   }
 
@@ -262,12 +265,12 @@ jobs:
                   completed=1
                   while true; do
                     analyze_round "$completed"
-                    lanes="$(cat /tmp/deep-rerun-lanes)"
+                    lanes="$(cat ${{ runner.temp }}/deep-rerun-lanes)"
                     if [[ -z "$lanes" || "$completed" -ge "$BENCH_MAX_ROUNDS" ]]; then
-                      cp "/tmp/deep-report-round-${completed}.md" \
-                        /tmp/deep-artifacts/paired-report.md
-                      cp "/tmp/deep-artifacts/decisions/round-${completed}.json" \
-                        /tmp/deep-artifacts/paired-report.json
+                      cp "${{ runner.temp }}/deep-report-round-${completed}.md" \
+                        ${{ runner.temp }}/deep-artifacts/paired-report.md
+                      cp "${{ runner.temp }}/deep-artifacts/decisions/round-${completed}.json" \
+                        ${{ runner.temp }}/deep-artifacts/paired-report.json
                       break
                     fi
 
@@ -280,7 +283,7 @@ jobs:
 
             - name: Publish final advisory report
               run:
-                  cat /tmp/deep-artifacts/paired-report.md >>
+                  cat ${{ runner.temp }}/deep-artifacts/paired-report.md >>
                   "$GITHUB_STEP_SUMMARY"
 
             - name: Upload deep calibration artifacts
@@ -288,6 +291,6 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: deep-benchmark-${{ github.run_id }}
-                  path: /tmp/deep-artifacts/
+                  path: ${{ runner.temp }}/deep-artifacts/
                   if-no-files-found: error
                   retention-days: 90

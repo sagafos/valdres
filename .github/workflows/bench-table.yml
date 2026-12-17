@@ -34,7 +34,7 @@ jobs:
         if:
             ${{ github.event_name == 'workflow_dispatch' ||
             github.event.workflow_run.conclusion == 'success' }}
-        runs-on: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux] # es-ci (was: ubuntu-22.04)
         steps:
             - uses: actions/checkout@v6
               with:

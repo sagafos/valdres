@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
     benchmark_base:
-        runs-on: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux] # es-ci (was: ubuntu-22.04)
         # BENCHER_API_KEY lives in the `Bencher.dev` GitHub Environment, so the
         # job must target that environment to read it.
         environment: Bencher.dev
@@ -51,16 +51,16 @@ jobs:
             - name: Run benchmarks (Bun + Node, 3×)
               working-directory: packages/valdres
               run: |
-                  rm -f /tmp/main_bun.ndjson /tmp/main_node.ndjson
+                  rm -f ${{ runner.temp }}/main_bun.ndjson ${{ runner.temp }}/main_node.ndjson
                   for i in 1 2 3; do
                     BENCH_PAIR_ID="${i}-bun-standard" BENCH_SIDE=base BENCH_ORDER=1 BENCH_SUITE=standard bun run test:bench
-                    cat test/performance/bench-results.ndjson >> /tmp/main_bun.ndjson
+                    cat test/performance/bench-results.ndjson >> ${{ runner.temp }}/main_bun.ndjson
                     BENCH_PAIR_ID="${i}-bun-async" BENCH_SIDE=base BENCH_ORDER=1 BENCH_SUITE=async bun run test:bench:async
-                    cat test/performance/bench-results.ndjson >> /tmp/main_bun.ndjson
+                    cat test/performance/bench-results.ndjson >> ${{ runner.temp }}/main_bun.ndjson
                     BENCH_PAIR_ID="${i}-node-standard" BENCH_SIDE=base BENCH_ORDER=1 BENCH_SUITE=standard bun run test:bench:node
-                    cat test/performance/bench-results-node.ndjson >> /tmp/main_node.ndjson
+                    cat test/performance/bench-results-node.ndjson >> ${{ runner.temp }}/main_node.ndjson
                     BENCH_PAIR_ID="${i}-node-async" BENCH_SIDE=base BENCH_ORDER=1 BENCH_SUITE=async bun run test:bench:async:node
-                    cat test/performance/bench-results-node.ndjson >> /tmp/main_node.ndjson
+                    cat test/performance/bench-results-node.ndjson >> ${{ runner.temp }}/main_node.ndjson
                   done
 
             # Raw latency remains in Bencher for plots. The additional
@@ -71,8 +71,8 @@ jobs:
             # the normalized measure and therefore cannot alert on main.
             - name: Convert NDJSON -> Bencher Metric Format
               env:
-                  BENCH_NDJSON_BUN: /tmp/main_bun.ndjson
-                  BENCH_NDJSON_NODE: /tmp/main_node.ndjson
+                  BENCH_NDJSON_BUN: ${{ runner.temp }}/main_bun.ndjson
+                  BENCH_NDJSON_NODE: ${{ runner.temp }}/main_node.ndjson
                   BENCH_NORMALIZE: "1"
               run: bun run scripts/bench-to-bmf.ts
 
@@ -83,8 +83,8 @@ jobs:
               with:
                   name: benchmark-observations
                   path: |
-                      /tmp/main_bun.ndjson
-                      /tmp/main_node.ndjson
+                      ${{ runner.temp }}/main_bun.ndjson
+                      ${{ runner.temp }}/main_node.ndjson
                   if-no-files-found: warn
                   retention-days: 14
 
@@ -97,7 +97,7 @@ jobs:
               run: |
                   bencher run \
                     --branch main \
-                    --testbed ubuntu-2204-bun \
+                    --testbed es-ci-linux-arm64-bun \
                     --threshold-measure runner-normalized-latency-v1 \
                     --threshold-test log_normal \
                     --threshold-min-sample-size 6 \
@@ -113,7 +113,7 @@ jobs:
               run: |
                   bencher run \
                     --branch main \
-                    --testbed ubuntu-2204-node \
+                    --testbed es-ci-linux-arm64-node \
                     --threshold-measure runner-normalized-latency-v1 \
                     --threshold-test log_normal \
                     --threshold-min-sample-size 6 \

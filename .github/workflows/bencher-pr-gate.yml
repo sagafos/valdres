@@ -32,7 +32,7 @@ jobs:
     # the default-branch SHA, so this job also creates a check named
     # `benchmark_pr` explicitly on workflow_run.head_sha for branch protection.
     benchmark_pr:
-        runs-on: ubuntu-22.04
+        runs-on: [self-hosted, es-ci-linux] # es-ci (was: ubuntu-22.04)
         timeout-minutes: 25
         environment: Bencher.dev
         steps:
@@ -66,7 +66,7 @@ jobs:
               uses: actions/download-artifact@v4
               with:
                   name: benchmark-context
-                  path: /tmp/benchmark-context
+                  path: ${{ runner.temp }}/benchmark-context
                   github-token: ${{ secrets.GITHUB_TOKEN }}
                   run-id: ${{ github.event.workflow_run.id }}
 
@@ -76,7 +76,7 @@ jobs:
               continue-on-error: true
               run: |
                   set -euo pipefail
-                  path=/tmp/benchmark-context/context.json
+                  path=${{ runner.temp }}/benchmark-context/context.json
                   if [[ ! -f "$path" || ! -s "$path" ]]; then
                     echo "::error::Missing benchmark context"
                     exit 1
@@ -93,7 +93,7 @@ jobs:
               continue-on-error: true
               uses: actions/github-script@v9
               env:
-                  CONTEXT_PATH: /tmp/benchmark-context/context.json
+                  CONTEXT_PATH: ${{ runner.temp }}/benchmark-context/context.json
               with:
                   result-encoding: string
                   script: |
@@ -186,7 +186,7 @@ jobs:
               uses: actions/download-artifact@v4
               with:
                   name: benchmark-evidence
-                  path: /tmp/benchmark-evidence
+                  path: ${{ runner.temp }}/benchmark-evidence
                   github-token: ${{ secrets.GITHUB_TOKEN }}
                   run-id: ${{ github.event.workflow_run.id }}
 
@@ -196,7 +196,7 @@ jobs:
               continue-on-error: true
               run: |
                   set -euo pipefail
-                  observations=/tmp/benchmark-evidence/observations
+                  observations=${{ runner.temp }}/benchmark-evidence/observations
                   for file in \
                     all_base_bun.ndjson \
                     all_head_bun.ndjson \
@@ -217,7 +217,7 @@ jobs:
                       exit 1
                     fi
                   done
-                  round_path=/tmp/benchmark-evidence/completed-round.txt
+                  round_path=${{ runner.temp }}/benchmark-evidence/completed-round.txt
                   if [[ ! -f "$round_path" || ! -s "$round_path" ||
                     "$(wc -c < "$round_path")" -gt 8 ]]; then
                     echo "::error::Invalid completed-round evidence file"
@@ -236,22 +236,22 @@ jobs:
               env:
                   BENCH_ENFORCE: "1"
                   BENCH_MAX_ROUNDS: "3"
-                  BENCH_PAIRED_BASE_BUN: /tmp/benchmark-evidence/observations/all_base_bun.ndjson
-                  BENCH_PAIRED_HEAD_BUN: /tmp/benchmark-evidence/observations/all_head_bun.ndjson
-                  BENCH_PAIRED_BASE_NODE: /tmp/benchmark-evidence/observations/all_base_node.ndjson
-                  BENCH_PAIRED_HEAD_NODE: /tmp/benchmark-evidence/observations/all_head_node.ndjson
-                  BENCH_REPORT_JSON: /tmp/trusted-paired-report.json
-                  BENCH_REPORT_MD: /tmp/trusted-paired-report.md
+                  BENCH_PAIRED_BASE_BUN: ${{ runner.temp }}/benchmark-evidence/observations/all_base_bun.ndjson
+                  BENCH_PAIRED_HEAD_BUN: ${{ runner.temp }}/benchmark-evidence/observations/all_head_bun.ndjson
+                  BENCH_PAIRED_BASE_NODE: ${{ runner.temp }}/benchmark-evidence/observations/all_base_node.ndjson
+                  BENCH_PAIRED_HEAD_NODE: ${{ runner.temp }}/benchmark-evidence/observations/all_head_node.ndjson
+                  BENCH_REPORT_JSON: ${{ runner.temp }}/trusted-paired-report.json
+                  BENCH_REPORT_MD: ${{ runner.temp }}/trusted-paired-report.md
               run: |
-                  completed_round="$(cat /tmp/benchmark-evidence/completed-round.txt)"
+                  completed_round="$(cat ${{ runner.temp }}/benchmark-evidence/completed-round.txt)"
                   BENCH_ROUND="$completed_round" \
                     bun run scripts/bench-paired-report.ts > /dev/null
 
             - name: Publish trusted paired report
               if: always() && steps.evidence.outcome == 'success'
               run: |
-                  if [[ -f /tmp/trusted-paired-report.md ]]; then
-                    cat /tmp/trusted-paired-report.md >> "$GITHUB_STEP_SUMMARY"
+                  if [[ -f ${{ runner.temp }}/trusted-paired-report.md ]]; then
+                    cat ${{ runner.temp }}/trusted-paired-report.md >> "$GITHUB_STEP_SUMMARY"
                   fi
 
             # Reconstruct the exact old three-pair statistic with trusted code.
@@ -265,17 +265,17 @@ jobs:
                   BENCH_EXCLUDE_REFS: "1"
                   BENCH_EXCLUDE_TINY: "1"
               run: |
-                  BENCH_NDJSON_BUN=/tmp/benchmark-evidence/observations/gate_base_bun.ndjson \
-                  BENCH_NDJSON_NODE=/tmp/benchmark-evidence/observations/gate_base_node.ndjson \
-                  BENCH_OUT_BUN=/tmp/base_bun_results.json \
-                  BENCH_OUT_NODE=/tmp/base_node_results.json \
+                  BENCH_NDJSON_BUN=${{ runner.temp }}/benchmark-evidence/observations/gate_base_bun.ndjson \
+                  BENCH_NDJSON_NODE=${{ runner.temp }}/benchmark-evidence/observations/gate_base_node.ndjson \
+                  BENCH_OUT_BUN=${{ runner.temp }}/base_bun_results.json \
+                  BENCH_OUT_NODE=${{ runner.temp }}/base_node_results.json \
                     bun run scripts/bench-to-bmf.ts
-                  BENCH_NDJSON_BUN=/tmp/benchmark-evidence/observations/gate_head_bun.ndjson \
-                  BENCH_NDJSON_NODE=/tmp/benchmark-evidence/observations/gate_head_node.ndjson \
-                  BENCH_PAIRED_BASE_BUN=/tmp/benchmark-evidence/observations/gate_base_bun.ndjson \
-                  BENCH_PAIRED_BASE_NODE=/tmp/benchmark-evidence/observations/gate_base_node.ndjson \
-                  BENCH_OUT_BUN=/tmp/head_bun_results.json \
-                  BENCH_OUT_NODE=/tmp/head_node_results.json \
+                  BENCH_NDJSON_BUN=${{ runner.temp }}/benchmark-evidence/observations/gate_head_bun.ndjson \
+                  BENCH_NDJSON_NODE=${{ runner.temp }}/benchmark-evidence/observations/gate_head_node.ndjson \
+                  BENCH_PAIRED_BASE_BUN=${{ runner.temp }}/benchmark-evidence/observations/gate_base_bun.ndjson \
+                  BENCH_PAIRED_BASE_NODE=${{ runner.temp }}/benchmark-evidence/observations/gate_base_node.ndjson \
+                  BENCH_OUT_BUN=${{ runner.temp }}/head_bun_results.json \
+                  BENCH_OUT_NODE=${{ runner.temp }}/head_node_results.json \
                     bun run scripts/bench-to-bmf.ts
 
             - name: Seed relative baseline
@@ -290,14 +290,14 @@ jobs:
                   bencher run \
                     --branch "$BENCHER_BRANCH" \
                     --start-point-reset \
-                    --testbed ubuntu-2204-bun \
+                    --testbed es-ci-linux-arm64-bun \
                     --adapter json \
-                    --file /tmp/base_bun_results.json
+                    --file ${{ runner.temp }}/base_bun_results.json
                   bencher run \
                     --branch "$BENCHER_BRANCH" \
-                    --testbed ubuntu-2204-node \
+                    --testbed es-ci-linux-arm64-node \
                     --adapter json \
-                    --file /tmp/base_node_results.json
+                    --file ${{ runner.temp }}/base_node_results.json
 
             - name: Gate Bun catastrophic backstop
               id: gate_bun
@@ -315,7 +315,7 @@ jobs:
                     --branch "$BENCHER_BRANCH" \
                     --hash "$HEAD_SHA" \
                     --ci-number "$PR_NUMBER" \
-                    --testbed ubuntu-2204-bun \
+                    --testbed es-ci-linux-arm64-bun \
                     --threshold-measure latency \
                     --threshold-test percentage \
                     --threshold-upper-boundary 0.5 \
@@ -323,7 +323,7 @@ jobs:
                     --err \
                     --adapter json \
                     --github-actions "$GH_TOKEN" \
-                    --file /tmp/head_bun_results.json
+                    --file ${{ runner.temp }}/head_bun_results.json
             - name: Gate Node catastrophic backstop
               id: gate_node
               if: steps.seed.outcome == 'success'
@@ -340,7 +340,7 @@ jobs:
                     --branch "$BENCHER_BRANCH" \
                     --hash "$HEAD_SHA" \
                     --ci-number "$PR_NUMBER" \
-                    --testbed ubuntu-2204-node \
+                    --testbed es-ci-linux-arm64-node \
                     --threshold-measure latency \
                     --threshold-test percentage \
                     --threshold-upper-boundary 0.5 \
@@ -348,7 +348,7 @@ jobs:
                     --err \
                     --adapter json \
                     --github-actions "$GH_TOKEN" \
-                    --file /tmp/head_node_results.json
+                    --file ${{ runner.temp }}/head_node_results.json
 
             - name: Finalize required pull-request check
               if: always()

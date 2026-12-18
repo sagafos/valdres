@@ -7,7 +7,7 @@ import {
     requirePairedOps,
 } from "./bencher"
 
-const TESTBED = "ubuntu-2204-bun"
+const TESTBED = "es-ci-linux-arm64-bun"
 const UUID = "019fba3c-8f56-73c0-b9a7-c4985e92896d"
 
 // ---- fixtures ---------------------------------------------------------------

@@ -359,6 +359,12 @@ const SUPPORTED_JOB_KEYS = new Set([
     "outputs",
 ])
 
+/** Self-hosted runner labels known to be Linux machines (bash, GNU-ish
+ *  utilities), so verify can replay their jobs as it does `ubuntu-*`.
+ *  `es-ci-linux` is the owner's Ubuntu ARM64 VM. A `self-hosted` label without
+ *  one of these says nothing about the environment and stays an error. */
+export const LINUX_SELF_HOSTED_LABELS = new Set(["es-ci-linux"])
+
 /** Same reasoning one level up: workflow-level `defaults` and `env` reach every
  *  step in every job. */
 const SUPPORTED_WORKFLOW_KEYS = new Set([
@@ -679,16 +685,24 @@ export const buildPlan = (workflowSource: string): Plan => {
         // Verify executes every step through `bash -e`. That is a fair model of
         // a Linux runner and not of a Windows one, and a self-hosted label says
         // nothing at all about the environment — so validate the label rather
-        // than assume. (Which OS the DEVELOPER is on is reported in preflight,
-        // not blocked; see toolchainDrift for why the two differ.)
+        // than assume. A bare `self-hosted` is accepted only alongside a label
+        // in LINUX_SELF_HOSTED_LABELS, which names a known Linux machine.
+        // (Which OS the DEVELOPER is on is reported in preflight, not blocked;
+        // see toolchainDrift for why the two differ.)
         const runsOn = (job as { "runs-on"?: unknown })["runs-on"]
         if (runsOn === undefined)
             throw teach(
                 `\`jobs.${jobName}\` in ${WORKFLOW} declares no \`runs-on\`, so verify cannot tell which runner it models.`,
             )
         const labels = (Array.isArray(runsOn) ? runsOn : [runsOn]).map(String)
+        const knownSelfHosted = labels.some(label =>
+            LINUX_SELF_HOSTED_LABELS.has(label),
+        )
         const unsupportedRunner = labels.filter(
-            label => !/^ubuntu-/.test(label),
+            label =>
+                !/^ubuntu-/.test(label) &&
+                !LINUX_SELF_HOSTED_LABELS.has(label) &&
+                !(label === "self-hosted" && knownSelfHosted),
         )
         if (unsupportedRunner.length > 0)
             throw teach(

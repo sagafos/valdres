@@ -492,6 +492,32 @@ describe("verify refuses to run a job it cannot reproduce", () => {
         },
     )
 
+    // `self-hosted` alone says nothing; paired with a known Linux label (or
+    // that label alone) it is a Linux runner verify can replay.
+    test.each([
+        ["[self-hosted, es-ci-linux]", ["self-hosted", "es-ci-linux"]],
+        ["es-ci-linux", ["es-ci-linux"]],
+    ])("a covered job on %s is accepted and collected", (runner, labels) => {
+        const source = fixture(step("Gate", ["run: echo ok"])).replace(
+            "    test:\n        runs-on: ubuntu-22.04\n        steps:",
+            `    test:\n        runs-on: ${runner}\n        steps:`,
+        )
+        expect(buildPlan(source).runners).toEqual(
+            expect.arrayContaining(labels),
+        )
+    })
+
+    test.each(["[self-hosted, es-ci-macos]", "[self-hosted, linux]"])(
+        "a covered job on unknown self-hosted %s is an error",
+        runner => {
+            const source = fixture(step("Gate", ["run: echo ok"])).replace(
+                "    test:\n        runs-on: ubuntu-22.04\n        steps:",
+                `    test:\n        runs-on: ${runner}\n        steps:`,
+            )
+            expect(() => buildPlan(source)).toThrow(/models a Linux runner/)
+        },
+    )
+
     test("ubuntu runners are accepted and collected", () => {
         const source = fixture(step("Gate", ["run: echo ok"])).replace(
             "    test:\n        runs-on: ubuntu-22.04\n        steps:",

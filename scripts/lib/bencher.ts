@@ -17,9 +17,12 @@
 const API = "https://api.bencher.dev/v0"
 const PROJECT = "valdres"
 
+// Testbeds name the machine. The bencher workflows run on the self-hosted
+// es-ci Linux arm64 VM; the old GitHub-hosted x86 history stays under the
+// retired `ubuntu-2204-*` testbeds so the two are never compared.
 export const TESTBEDS = {
-    jsc: { slug: "ubuntu-2204-bun", label: "Bun (JavaScriptCore)" },
-    v8: { slug: "ubuntu-2204-node", label: "Node.js (V8)" },
+    jsc: { slug: "es-ci-linux-arm64-bun", label: "Bun (JavaScriptCore)" },
+    v8: { slug: "es-ci-linux-arm64-node", label: "Node.js (V8)" },
 } as const
 
 // Acceptance floors per testbed. A full base-lane upload currently carries
